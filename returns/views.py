@@ -21,6 +21,9 @@ class ReturnListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         item = serializer.validated_data["order_item"]
+        sub_order = serializer.validated_data["sub_order"]
+        if item.sub_order_id != sub_order.id or sub_order.order.user_id != self.request.user.id:
+            raise serializers.ValidationError({"order_item": "Order item does not belong to this user or sub-order."})
         serializer.save(user=self.request.user, refund_amount=item.total_price)
 
 

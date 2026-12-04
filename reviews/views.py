@@ -16,7 +16,14 @@ class ReviewCreateView(generics.CreateAPIView):
     serializer_class = ProductReviewSerializer
 
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+        from orders.models import OrderItem
+        product = serializer.validated_data["product"]
+        has_purchased = OrderItem.objects.filter(
+            sub_order__order__user=self.request.user,
+            variant__product=product,
+            sub_order__status="DELIVERED",
+        ).exists()
+        serializer.save(user=self.request.user, is_verified_purchase=has_purchased)
 
 
 class ProductReviewListView(generics.ListAPIView):

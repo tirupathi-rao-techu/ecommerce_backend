@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from accounts.permissions import IsAdmin, IsSeller
 from cart.models import Cart
+from inventory.models import Inventory
 from payments.models import Payment
 from .models import Order, OrderItem, SubOrder, SubOrderStatus
 from .serializers import OrderSerializer, SubOrderSerializer
@@ -29,13 +30,22 @@ class CheckoutView(APIView):
         total_amount = Decimal("0.00")
 
         for ci in active_items:
-            inv = ci.variant.inventory
+            inv = Inventory.objects.select_for_update().get(pk=ci.variant.inventory.pk)
             if inv.available_qty < ci.quantity:
                 return Response({"detail": f"Insufficient stock for {ci.variant.sku}."}, status=status.HTTP_400_BAD_REQUEST)
             inv.stock_qty -= ci.quantity
             inv.save()
             seller_groups[ci.variant.product.seller].append(ci)
             total_amount += ci.variant.selling_price * ci.quantity
+
+        if cart.coupon and cart.coupon.is_active and total_amount >= cart.coupon.min_order_amount:
+            if cart.coupon.discount_type == "PERCENTAGE":
+                discount = (total_amount * cart.coupon.discount_value) / Decimal("100.00")
+                if cart.coupon.max_discount:
+                    discount = min(discount, cart.coupon.max_discount)
+            else:
+                discount = cart.coupon.discount_value
+            total_amount = max(Decimal("0.00"), total_amount - discount)
 
         order = Order.objects.create(
             order_number=f"OD{uuid.uuid4().hex[:10].upper()}",

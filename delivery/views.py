@@ -20,7 +20,16 @@ class AssignRiderView(APIView):
     permission_classes = (IsLogisticsManager,)
 
     def post(self, request):
-        shipment = Shipment.objects.filter(pk=request.data.get("shipment_id")).first()
+        ref = str(request.data.get("shipment_id") or "").strip()
+        shipment = (
+            Shipment.objects.filter(sub_order__sub_order_number=ref).first()
+            or Shipment.objects.filter(tracking_id=ref).first()
+        )
+        if not shipment:
+            try:
+                shipment = Shipment.objects.filter(pk=ref).first()
+            except Exception:
+                shipment = None
         partner = DeliveryPartner.objects.filter(pk=request.data.get("partner_id")).first()
         if not shipment or not partner:
             return Response({"detail": "Shipment or Partner not found."}, status=status.HTTP_404_NOT_FOUND)

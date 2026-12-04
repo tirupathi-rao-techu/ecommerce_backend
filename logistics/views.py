@@ -79,3 +79,21 @@ class TrackShipmentView(generics.RetrieveAPIView):
     serializer_class = ShipmentSerializer
     lookup_field = "tracking_id"
     queryset = Shipment.objects.prefetch_related("events")
+
+
+class ShipmentListView(APIView):
+    permission_classes = (IsLogisticsManager,)
+
+    def get(self, request):
+        shipments = Shipment.objects.select_related("sub_order").prefetch_related("sub_order__items").order_by("-updated_at")
+        data = [
+            {
+                "id": str(s.id),
+                "tracking_id": s.tracking_id,
+                "sub_order_number": s.sub_order.sub_order_number,
+                "status": s.status,
+                "products": ", ".join(i.product_title for i in s.sub_order.items.all()),
+            }
+            for s in shipments
+        ]
+        return Response(data)

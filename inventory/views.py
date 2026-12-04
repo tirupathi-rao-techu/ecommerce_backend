@@ -13,8 +13,12 @@ class SellerInventoryUpdateView(APIView):
         if not inv:
             return Response({"detail": "Inventory record not found."}, status=status.HTTP_404_NOT_FOUND)
         stock_qty = request.data.get("stock_qty")
-        if stock_qty is None or int(stock_qty) < 0:
+        try:
+            parsed_qty = int(stock_qty)
+        except (TypeError, ValueError):
             return Response({"detail": "Valid stock_qty required."}, status=status.HTTP_400_BAD_REQUEST)
-        inv.stock_qty = int(stock_qty)
+        if parsed_qty < 0:
+            return Response({"detail": "Valid stock_qty required."}, status=status.HTTP_400_BAD_REQUEST)
+        inv.stock_qty = parsed_qty
         inv.save()
         return Response({"variant_id": str(variant_id), "stock_qty": inv.stock_qty, "available_qty": inv.available_qty})
